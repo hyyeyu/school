@@ -13,6 +13,10 @@
 - [PRD.md](PRD.md): 제품 요구사항
 - [wireframe.html](wireframe.html): 반응형 프로토타입
 - [presentation.html](presentation.html): 발표 자료
+- [`.github/skills/lean-prd/SKILL.md`](.github/skills/lean-prd/SKILL.md): BML 기반 PRD 생성/사이클 스킬
+- [`docs/prd/`](docs/prd/): 12개 장으로 나눈 가설·검증 중심 PRD
+
+PRD 구조와 H#/M#/E#/MS#/P# 추적성을 확인하려면 `python scripts/validate_prd.py`를 실행합니다. BML 사이클은 실제 실험 근거만 기록하며, 내부 점검을 외부 사용자 검증으로 간주하지 않습니다.
 
 ## 로컬 실행
 
