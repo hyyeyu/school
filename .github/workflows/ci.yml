@@ -35,6 +35,7 @@ jobs:
               - 'wireframe.html'
               - 'assets/**'
               - 'scripts/build.py'
+              - 'scripts/calculator.js'
             code:
               - 'scripts/**'
               - 'tests/**'

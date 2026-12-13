@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "wireframe.html"
+CALCULATOR_SOURCE = ROOT / "scripts" / "calculator.js"
 OUTPUT = ROOT / "dist"
 CONFIG_PATTERN = re.compile(
     r'(<script id="creator-rate-runtime-config" type="application/json">).*?(</script>)',
@@ -56,6 +57,8 @@ def build_runtime_config(environ: Mapping[str, str]) -> dict[str, object]:
 def build_site(source: Path, output: Path, environ: Mapping[str, str]) -> None:
     if not source.is_file():
         raise FileNotFoundError(f"Required site entry point is missing: {source}")
+    if not CALCULATOR_SOURCE.is_file():
+        raise FileNotFoundError(f"Required calculator module is missing: {CALCULATOR_SOURCE}")
 
     config = json.dumps(build_runtime_config(environ), separators=(",", ":"))
     config = config.replace("<", r"\u003c")
@@ -71,6 +74,9 @@ def build_site(source: Path, output: Path, environ: Mapping[str, str]) -> None:
         shutil.rmtree(output)
     output.mkdir(parents=True)
     (output / "index.html").write_text(html, encoding="utf-8")
+    scripts_output = output / "scripts"
+    scripts_output.mkdir()
+    shutil.copyfile(CALCULATOR_SOURCE, scripts_output / CALCULATOR_SOURCE.name)
     print(f"Built static site: {output / 'index.html'}")
 
 

@@ -138,7 +138,7 @@
         <p class="eyebrow">01 / profile</p><h2>기본 정보를 입력해 주세요.</h2>
         <div class="fields">
           <div class="field"><label for="platform">활동 플랫폼 *</label><select id="platform"><option>Instagram</option><option>YouTube</option><option>TikTok</option><option>Blog</option></select></div>
-          <div class="field"><label>광고 콘텐츠 형식 *</label><div class="choice-grid"><div class="choice"><input checked id="feed" name="format" type="radio"><label for="feed">피드 게시물</label></div><div class="choice"><input id="shorts" name="format" type="radio"><label for="shorts">릴스 / 숏폼</label></div><div class="choice"><input id="story" name="format" type="radio"><label for="story">스토리</label></div><div class="choice"><input id="longform" name="format" type="radio"><label for="longform">롱폼 영상</label></div></div></div>
+          <div class="field"><label>광고 콘텐츠 형식 *</label><div class="choice-grid"><div class="choice"><input checked id="feed" name="format" type="radio" value="feed"><label for="feed">피드 게시물</label></div><div class="choice"><input id="shorts" name="format" type="radio" value="shorts"><label for="shorts">릴스 / 숏폼</label></div><div class="choice"><input id="story" name="format" type="radio" value="story"><label for="story">스토리</label></div><div class="choice"><input id="longform" name="format" type="radio" value="longform"><label for="longform">롱폼 영상</label></div></div></div>
           <div class="field"><label for="followers">팔로워 수 *</label><input id="followers" inputmode="numeric" placeholder="예: 15000" type="number" min="1"><span class="hint">숫자만 입력해 주세요.</span><span class="error" id="followersError">팔로워 수를 입력해 주세요.</span></div>
         </div>
         <div class="form-actions"><button class="ghost" data-prev type="button">← 이전</button><button class="primary" data-next type="button">다음: 지표 입력 →</button></div>
@@ -170,6 +170,7 @@
           <div class="field"><label for="exclusive">경쟁사 독점 기간</label><select id="exclusive"><option>없음</option><option>1개월</option><option>3개월</option><option>6개월</option></select></div>
         </div>
         <div class="form-actions"><button class="ghost" data-prev type="button">← 이전</button><button class="primary" data-result type="button">단가 계산하기 →</button></div>
+        <span class="error" id="estimateError" role="alert"></span>
       </div>
     </section>
 
@@ -177,13 +178,14 @@
       <div class="result-layout">
         <div>
           <p class="eyebrow">04 / estimate</p><h2>권장 광고단가</h2>
-          <div class="result-card"><div class="price">₩ 800,000<br><small>~ ₩ 1,200,000</small></div><p><strong>기본 제안가 ₩ 1,000,000</strong></p><div class="meta"><div><small>영향력 등급</small><strong>Established</strong></div><div><small>신뢰도</small><strong>보통</strong></div><div><small>예상 도달 규모</small><strong>25,000명</strong></div><div><small>콘텐츠 형식</small><strong>릴스 / 숏폼</strong></div></div><details data-feature-flag="estimate_assumptions"><summary>계산 근거 보기</summary><div class="calculation"><div><span>기본 노출가</span><strong>₩ 650,000</strong></div><div><span>참여도 계수</span><strong>× 1.15</strong></div><div><span>콘텐츠 형식 계수</span><strong>× 1.20</strong></div><div><span>카테고리 계수</span><strong>× 1.05</strong></div><div><span>제작 추가비</span><strong>+ ₩ 100,000</strong></div></div></details><p class="disclaimer">참고용 권장 견적이며 실제 단가는 캠페인 목표와 협상 조건에 따라 달라질 수 있습니다.</p></div>
+          <div class="result-card"><div class="price"><span id="minimumPrice">—</span><br><small>~ <span id="maximumPrice">—</span></small></div><p><strong>기본 제안가 <span id="recommendedPrice">—</span></strong></p><div class="meta"><div><small>영향력 등급</small><strong id="influenceGrade">—</strong></div><div><small>신뢰도</small><strong id="confidence">—</strong></div><div><small>예상 도달 규모</small><strong id="estimatedReach">—</strong></div><div><small>콘텐츠 형식</small><strong id="resultFormat">—</strong></div></div><details data-feature-flag="estimate_assumptions"><summary>계산 근거 보기</summary><div class="calculation"><div><span>기본 노출가</span><strong id="baseImpression">—</strong></div><div><span>참여도 계수</span><strong id="engagementFactor">—</strong></div><div><span>콘텐츠 형식 계수</span><strong id="formatFactor">—</strong></div><div><span>카테고리 계수</span><strong id="categoryFactor">—</strong></div><div><span>제작 난이도 계수</span><strong id="difficultyFactor">—</strong></div><div><span>2차 활용권 비용</span><strong id="usageAddOn">—</strong></div><div><span>독점권 비용</span><strong id="exclusivityAddOn">—</strong></div></div></details><p class="disclaimer">참고용 권장 견적이며 실제 단가는 캠페인 목표와 협상 조건에 따라 달라질 수 있습니다.</p></div>
         </div>
-        <div class="panel"><p class="eyebrow">selected conditions</p><h2>적용 조건</h2><p>Instagram · 릴스 / 숏폼 · 뷰티</p><p>2차 활용 1개월 · 독점 없음</p><hr><button id="editResult" type="button">조건 수정</button><button id="copyResult" class="primary" data-feature-flag="result_copy" type="button">결과 복사</button><button id="printResult" data-feature-flag="result_print" type="button">인쇄 / PDF 저장</button></div>
+        <div class="panel"><p class="eyebrow">selected conditions</p><h2>적용 조건</h2><p><span id="resultPlatform">—</span> · <span id="resultFormatCondition">—</span> · <span id="resultCategory">—</span></p><p>2차 활용 <span id="resultUsage">—</span> · 독점 <span id="resultExclusivity">—</span></p><hr><button id="editResult" type="button">조건 수정</button><button id="copyResult" class="primary" data-feature-flag="result_copy" type="button">결과 복사</button><button id="printResult" data-feature-flag="result_print" type="button">인쇄 / PDF 저장</button></div>
       </div>
     </section>
   </main>
   <div class="toast" id="toast" role="status">✓ 결과가 클립보드에 복사되었습니다</div>
+  <script src="scripts/calculator.js"></script>
   <script id="creator-rate-runtime-config" type="application/json">{"environment":"development","flags":{"estimate_assumptions":true,"result_copy":true,"result_print":true},"targetUsers":{}}</script>
   <script>
     const runtimeConfig = JSON.parse(document.querySelector('#creator-rate-runtime-config').textContent);
@@ -289,21 +291,92 @@
     };
 
     startButton.addEventListener('click', () => trackEvent('estimate_started'));
+    const calculator = window.CreatorRateCalculator;
     const screens = [...document.querySelectorAll('.screen')];
     let current = 0;
-    const show = index => { current = index; screens.forEach((screen, i) => screen.classList.toggle('active', i === index)); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    let lastEstimate;
+    const show = index => {
+      current = Math.max(0, Math.min(index, screens.length - 1));
+      screens.forEach((screen, i) => screen.classList.toggle('active', i === current));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    const readForm = () => ({
+      platform: document.querySelector('#platform').value,
+      format: document.querySelector('input[name="format"]:checked').value,
+      followers: document.querySelector('#followers').value,
+      views: document.querySelector('#views').value || null,
+      likes: document.querySelector('#likes').value || null,
+      comments: document.querySelector('#comments').value || null,
+      category: document.querySelector('#category').value,
+      difficulty: document.querySelector('#difficulty').value,
+      usage: document.querySelector('#usage').value,
+      exclusive: document.querySelector('#exclusive').value
+    });
+    const formatLabels = {
+      feed: '피드 게시물',
+      shorts: '릴스 / 숏폼',
+      story: '스토리',
+      longform: '롱폼 영상'
+    };
+    const renderEstimate = (estimate, input) => {
+      document.querySelector('#minimumPrice').textContent = calculator.formatKRW(estimate.minimumPrice);
+      document.querySelector('#maximumPrice').textContent = calculator.formatKRW(estimate.maximumPrice);
+      document.querySelector('#recommendedPrice').textContent = calculator.formatKRW(estimate.recommendedPrice);
+      document.querySelector('#influenceGrade').textContent = estimate.grade;
+      document.querySelector('#confidence').textContent = estimate.confidence;
+      document.querySelector('#estimatedReach').textContent = `${estimate.reach.toLocaleString('ko-KR')}명`;
+      document.querySelector('#resultFormat').textContent = formatLabels[input.format];
+      document.querySelector('#baseImpression').textContent = calculator.formatKRW(estimate.baseImpression);
+      document.querySelector('#engagementFactor').textContent = `× ${estimate.engagementFactor}`;
+      document.querySelector('#formatFactor').textContent = `× ${estimate.formatFactor.toFixed(2)}`;
+      document.querySelector('#categoryFactor').textContent = `× ${estimate.categoryFactor.toFixed(2)}`;
+      document.querySelector('#difficultyFactor').textContent = `× ${estimate.difficultyFactor.toFixed(2)}`;
+      document.querySelector('#usageAddOn').textContent = `+ ${calculator.formatKRW(estimate.usageAddOn)}`;
+      document.querySelector('#exclusivityAddOn').textContent = `+ ${calculator.formatKRW(estimate.exclusivityAddOn)}`;
+      document.querySelector('#resultPlatform').textContent = input.platform;
+      document.querySelector('#resultFormatCondition').textContent = formatLabels[input.format];
+      document.querySelector('#resultCategory').textContent = input.category;
+      document.querySelector('#resultUsage').textContent = input.usage;
+      document.querySelector('#resultExclusivity').textContent = input.exclusive;
+    };
     document.querySelectorAll('[data-next]').forEach(button => button.addEventListener('click', () => {
-      if (current === 1 && !document.querySelector('#followers').value) { document.querySelector('#followersError').classList.add('visible'); document.querySelector('#followers').focus(); return; }
-      document.querySelector('#followersError')?.classList.remove('visible'); show(current + 1);
+      if (current === 1) {
+        try {
+          calculator.validateInput(readForm());
+        } catch (error) {
+          document.querySelector('#followersError').textContent = error.message;
+          document.querySelector('#followersError').classList.add('visible');
+          document.querySelector('#followers').focus();
+          return;
+        }
+      }
+      document.querySelector('#followersError').classList.remove('visible');
+      show(current + 1);
     }));
     document.querySelectorAll('[data-prev]').forEach(button => button.addEventListener('click', () => show(current - 1)));
-    document.querySelector('[data-result]').addEventListener('click', () => { show(4); trackEvent('estimate_completed'); });
+    document.querySelector('[data-result]').addEventListener('click', () => {
+      const input = readForm();
+      const error = document.querySelector('#estimateError');
+      try {
+        lastEstimate = calculator.calculateEstimate(input);
+      } catch (exception) {
+        error.textContent = exception.message;
+        error.classList.add('visible');
+        return;
+      }
+      error.classList.remove('visible');
+      renderEstimate(lastEstimate, input);
+      show(4);
+      trackEvent('estimate_completed');
+    });
     document.querySelector('#editResult').addEventListener('click', () => show(3));
     document.querySelectorAll('#resetTop').forEach(button => button.addEventListener('click', () => show(0)));
     document.querySelector('#printResult').addEventListener('click', () => { trackEvent('result_printed'); window.print(); });
     document.querySelector('#copyResult').addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText('권장 광고단가: ₩800,000 ~ ₩1,200,000\n기본 제안가: ₩1,000,000');
+        await navigator.clipboard.writeText(
+          `권장 광고단가: ${calculator.formatKRW(lastEstimate.minimumPrice)} ~ ${calculator.formatKRW(lastEstimate.maximumPrice)}\n기본 제안가: ${calculator.formatKRW(lastEstimate.recommendedPrice)}`
+        );
         trackEvent('result_copied');
         const toast = document.querySelector('#toast');
         toast.classList.add('visible');

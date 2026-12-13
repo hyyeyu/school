@@ -8,10 +8,11 @@
 
 ## 현재 저장소 상태
 
-이 프로젝트는 제품 기획 문서와 정적 HTML 프로토타입으로 구성된 MVP입니다.
+이 프로젝트는 제품 기획 문서와 정적 HTML 프로토타입으로 구성된 MVP입니다. 계산 로직은 [scripts/calculator.js](scripts/calculator.js)의 순수 함수로 제공하고 Node.js 기본 테스트 러너로 검증합니다.
 
 - [PRD.md](PRD.md): 제품 요구사항
 - [wireframe.html](wireframe.html): 반응형 프로토타입
+- [scripts/calculator.js](scripts/calculator.js): 입력 검증, 지표·도달 추정, 견적 범위 및 신뢰도 계산
 - [presentation.html](presentation.html): 발표 자료
 - [`.github/skills/lean-prd/SKILL.md`](.github/skills/lean-prd/SKILL.md): BML 기반 PRD 생성/사이클 스킬
 - [`docs/prd/`](docs/prd/): 12개 장으로 나눈 가설·검증 중심 PRD
@@ -51,6 +52,7 @@ GitHub Actions는 Build, 품질 검사, 선택적 배포를 수행합니다.
 - **Reusable Workflow**: `.github/workflows/reusable-python-checks.yml`에서 공통 Lint/Test 단계를 정의합니다.
 - **Composite Action**: `.github/actions/python-quality/action.yml`에서 Python 설치, pip 캐시, Ruff 설치를 재사용합니다.
 - **Matrix**: Ubuntu, Windows, macOS와 Python 3.11~3.14의 12개 조합을 검사합니다.
+- **JavaScript 단위 테스트**: Node.js 22 기본 테스트 러너가 계산 모듈의 라인·분기·함수 커버리지 각각 80% 이상을 강제합니다.
 - **Cache**: `actions/setup-python`의 pip 캐시를 사용하며 캐시 키는 `pyproject.toml`을 기준으로 합니다.
 - **변경 파일 감지**: `dorny/paths-filter`로 사이트·코드·문서 변경을 구분합니다. 사이트 변경이 없으면 Pages 빌드/배포를 생략합니다.
 - **배포 조건**: `main` 브랜치 Push이며 사이트 변경, 빌드 성공, Matrix 품질 검사 성공을 모두 만족할 때만 배포합니다.
@@ -60,10 +62,13 @@ GitHub Actions는 Build, 품질 검사, 선택적 배포를 수행합니다.
 
 ```bash
 python scripts/build.py
+node --test --experimental-test-coverage --test-coverage-include=scripts/calculator.js --test-coverage-lines=80 --test-coverage-functions=80 --test-coverage-branches=80
 python -m pip install ruff
 ruff check scripts tests
 python -m unittest discover -s tests -v
 ```
+
+또는 Node.js 22가 설치된 환경에서는 `npm test`로 JavaScript 단위 테스트와 커버리지 기준을 실행합니다. 테스트 대상 기능은 입력값 검증, 참여율·조회율 계산, 조회 도달 추정, 등급·신뢰도 산출, 광고 조건별 견적과 KRW 표기입니다. 기본 CPM과 계수는 프로토타입용 초기 가정이며 시장 조사로 검증된 단가가 아닙니다. 결과는 협상 참고용 추정치로만 사용해야 합니다.
 
 ### 캐시 성능 비교
 

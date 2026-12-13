@@ -7,8 +7,12 @@
     "type": "git",
     "url": "https://github.com/hyyeyu/school.git"
   },
+  "scripts": {
+    "test": "node --test --experimental-test-coverage --test-coverage-include=scripts/calculator.js --test-coverage-lines=80 --test-coverage-functions=80 --test-coverage-branches=80"
+  },
   "files": [
     "wireframe.html",
+    "scripts/calculator.js",
     "LICENSE"
   ],
   "publishConfig": {

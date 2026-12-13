@@ -40,6 +40,10 @@ class SiteParser(HTMLParser):
 class StaticSiteTests(unittest.TestCase):
     def test_build_artifact_exists(self) -> None:
         self.assertTrue(SITE.is_file(), "Build artifact dist/index.html must exist")
+        self.assertTrue(
+            (SITE.parent / "scripts" / "calculator.js").is_file(),
+            "Build artifact must include the calculator module",
+        )
 
     def test_document_has_korean_language_and_responsive_viewport(self) -> None:
         parser = SiteParser()
@@ -65,10 +69,12 @@ class StaticSiteTests(unittest.TestCase):
                 },
             )
             html = (output / "index.html").read_text(encoding="utf-8")
+            calculator_exists = (output / "scripts" / "calculator.js").is_file()
 
         self.assertIn('"environment":"production"', html)
         self.assertIn('"result_copy":false', html)
         self.assertIn('"estimate_assumptions":["user-1","user-2"]', html)
+        self.assertTrue(calculator_exists)
 
     def test_runtime_config_defaults_to_three_enabled_flags(self) -> None:
         config = build_runtime_config({})

@@ -24,8 +24,16 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      - name: Configure Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Build test site
         run: python scripts/build.py
+
+      - name: Run JavaScript unit tests with coverage thresholds
+        run: npm test
 
       - name: Run Ruff
         run: ruff check scripts tests
