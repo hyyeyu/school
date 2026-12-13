@@ -123,7 +123,7 @@
           <p class="eyebrow">01 / start</p>
           <h1>내 광고단가는 얼마가 적당할까요?</h1>
           <p class="intro">팔로워 수뿐 아니라 조회수, 참여율, 콘텐츠 조건을 반영해 권장 광고 견적 범위를 계산합니다.</p>
-          <button class="primary" data-next type="button">내 광고단가 계산하기 →</button>
+          <button class="primary" id="startEstimate" data-next type="button">내 광고단가 계산하기 →</button>
         </div>
         <aside class="note">
           <strong>3분이면 계산 완료</strong>
@@ -177,14 +177,118 @@
       <div class="result-layout">
         <div>
           <p class="eyebrow">04 / estimate</p><h2>권장 광고단가</h2>
-          <div class="result-card"><div class="price">₩ 800,000<br><small>~ ₩ 1,200,000</small></div><p><strong>기본 제안가 ₩ 1,000,000</strong></p><div class="meta"><div><small>영향력 등급</small><strong>Established</strong></div><div><small>신뢰도</small><strong>보통</strong></div><div><small>예상 도달 규모</small><strong>25,000명</strong></div><div><small>콘텐츠 형식</small><strong>릴스 / 숏폼</strong></div></div><details><summary>계산 근거 보기</summary><div class="calculation"><div><span>기본 노출가</span><strong>₩ 650,000</strong></div><div><span>참여도 계수</span><strong>× 1.15</strong></div><div><span>콘텐츠 형식 계수</span><strong>× 1.20</strong></div><div><span>카테고리 계수</span><strong>× 1.05</strong></div><div><span>제작 추가비</span><strong>+ ₩ 100,000</strong></div></div></details><p class="disclaimer">참고용 권장 견적이며 실제 단가는 캠페인 목표와 협상 조건에 따라 달라질 수 있습니다.</p></div>
+          <div class="result-card"><div class="price">₩ 800,000<br><small>~ ₩ 1,200,000</small></div><p><strong>기본 제안가 ₩ 1,000,000</strong></p><div class="meta"><div><small>영향력 등급</small><strong>Established</strong></div><div><small>신뢰도</small><strong>보통</strong></div><div><small>예상 도달 규모</small><strong>25,000명</strong></div><div><small>콘텐츠 형식</small><strong>릴스 / 숏폼</strong></div></div><details data-feature-flag="estimate_assumptions"><summary>계산 근거 보기</summary><div class="calculation"><div><span>기본 노출가</span><strong>₩ 650,000</strong></div><div><span>참여도 계수</span><strong>× 1.15</strong></div><div><span>콘텐츠 형식 계수</span><strong>× 1.20</strong></div><div><span>카테고리 계수</span><strong>× 1.05</strong></div><div><span>제작 추가비</span><strong>+ ₩ 100,000</strong></div></div></details><p class="disclaimer">참고용 권장 견적이며 실제 단가는 캠페인 목표와 협상 조건에 따라 달라질 수 있습니다.</p></div>
         </div>
-        <div class="panel"><p class="eyebrow">selected conditions</p><h2>적용 조건</h2><p>Instagram · 릴스 / 숏폼 · 뷰티</p><p>2차 활용 1개월 · 독점 없음</p><hr><button id="editResult" type="button">조건 수정</button><button id="copyResult" class="primary" type="button">결과 복사</button><button id="printResult" type="button">인쇄 / PDF 저장</button></div>
+        <div class="panel"><p class="eyebrow">selected conditions</p><h2>적용 조건</h2><p>Instagram · 릴스 / 숏폼 · 뷰티</p><p>2차 활용 1개월 · 독점 없음</p><hr><button id="editResult" type="button">조건 수정</button><button id="copyResult" class="primary" data-feature-flag="result_copy" type="button">결과 복사</button><button id="printResult" data-feature-flag="result_print" type="button">인쇄 / PDF 저장</button></div>
       </div>
     </section>
   </main>
   <div class="toast" id="toast" role="status">✓ 결과가 클립보드에 복사되었습니다</div>
+  <script id="creator-rate-runtime-config" type="application/json">{"environment":"development","flags":{"estimate_assumptions":true,"result_copy":true,"result_print":true},"targetUsers":{}}</script>
   <script>
+    const runtimeConfig = JSON.parse(document.querySelector('#creator-rate-runtime-config').textContent);
+    const userStorageKey = 'creator-rate:anonymous-user-id';
+    const eventStorageKey = 'creator-rate:analytics-events';
+    const assignmentStorageKey = 'creator-rate:experiment:';
+    let ephemeralUserId;
+
+    const createAnonymousId = () => {
+      if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+      return `anon-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    };
+    const getUserId = () => {
+      try {
+        const storedId = window.localStorage.getItem(userStorageKey);
+        if (storedId) return storedId;
+        const newId = createAnonymousId();
+        window.localStorage.setItem(userStorageKey, newId);
+        return newId;
+      } catch (error) {
+        console.warn('사용자 ID를 저장할 수 없어 이번 페이지에서만 실험 배정이 유지됩니다.', error);
+        if (!ephemeralUserId) ephemeralUserId = createAnonymousId();
+        return ephemeralUserId;
+      }
+    };
+    const hash = value => {
+      let result = 2166136261;
+      for (let index = 0; index < value.length; index += 1) {
+        result ^= value.charCodeAt(index);
+        result = Math.imul(result, 16777619);
+      }
+      return result >>> 0;
+    };
+    const isFeatureEnabled = (flag, userId) => {
+      if (runtimeConfig.flags[flag] !== true) return false;
+      const targetUsers = runtimeConfig.targetUsers[flag];
+      return !Array.isArray(targetUsers) || targetUsers.includes(userId);
+    };
+    const assignVariant = (experimentId, variants, userId) => {
+      const key = `${assignmentStorageKey}${experimentId}`;
+      try {
+        const existing = window.localStorage.getItem(key);
+        if (variants.includes(existing)) return existing;
+      } catch (error) {
+        console.warn('실험 배정을 저장소에서 읽지 못했습니다. 결정적 배정을 사용합니다.', error);
+      }
+      const assigned = variants[hash(`${experimentId}:${userId}`) % variants.length];
+      try {
+        window.localStorage.setItem(key, assigned);
+      } catch (error) {
+        console.warn('실험 배정을 저장하지 못했습니다. 사용자 ID 기반 배정으로 계속합니다.', error);
+      }
+      return assigned;
+    };
+    const trackEvent = (name, properties = {}) => {
+      const event = {
+        name,
+        timestamp: new Date().toISOString(),
+        environment: runtimeConfig.environment,
+        user_id: userId,
+        ...properties
+      };
+      let events = [];
+      try {
+        events = JSON.parse(window.localStorage.getItem(eventStorageKey) || '[]');
+        if (!Array.isArray(events)) throw new TypeError('이벤트 저장 형식이 배열이 아닙니다.');
+      } catch (error) {
+        console.warn('이벤트 기록을 읽지 못해 현재 페이지에서만 보관합니다.', error);
+      }
+      events.push(event);
+      events = events.slice(-100);
+      try {
+        window.localStorage.setItem(eventStorageKey, JSON.stringify(events));
+      } catch (error) {
+        console.warn('이벤트를 로컬 저장소에 기록하지 못했습니다.', error);
+      }
+      window.dispatchEvent(new CustomEvent('creator-rate:analytics', { detail: event }));
+    };
+
+    const userId = getUserId();
+    const featureFlagResults = {};
+    document.querySelectorAll('[data-feature-flag]').forEach(element => {
+      const flag = element.dataset.featureFlag;
+      const enabled = isFeatureEnabled(flag, userId);
+      featureFlagResults[flag] = enabled;
+      element.hidden = !enabled;
+      trackEvent('feature_flag_evaluated', { flag, enabled });
+    });
+
+    const ctaVariant = assignVariant('estimate_cta', ['control', 'variant'], userId);
+    const startButton = document.querySelector('#startEstimate');
+    if (ctaVariant === 'variant') startButton.textContent = '3분 안에 견적 범위 확인하기 →';
+    trackEvent('experiment_exposure', {
+      experiment_id: 'estimate_cta',
+      variant: ctaVariant
+    });
+    window.CreatorRate = {
+      config: runtimeConfig,
+      userId,
+      featureFlags: featureFlagResults,
+      experiments: { estimate_cta: ctaVariant },
+      trackEvent
+    };
+
+    startButton.addEventListener('click', () => trackEvent('estimate_started'));
     const screens = [...document.querySelectorAll('.screen')];
     let current = 0;
     const show = index => { current = index; screens.forEach((screen, i) => screen.classList.toggle('active', i === index)); window.scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -193,11 +297,22 @@
       document.querySelector('#followersError')?.classList.remove('visible'); show(current + 1);
     }));
     document.querySelectorAll('[data-prev]').forEach(button => button.addEventListener('click', () => show(current - 1)));
-    document.querySelector('[data-result]').addEventListener('click', () => show(4));
+    document.querySelector('[data-result]').addEventListener('click', () => { show(4); trackEvent('estimate_completed'); });
     document.querySelector('#editResult').addEventListener('click', () => show(3));
     document.querySelectorAll('#resetTop').forEach(button => button.addEventListener('click', () => show(0)));
-    document.querySelector('#printResult').addEventListener('click', () => window.print());
-    document.querySelector('#copyResult').addEventListener('click', async () => { try { await navigator.clipboard.writeText('권장 광고단가: ₩800,000 ~ ₩1,200,000\n기본 제안가: ₩1,000,000'); } catch (error) {} const toast = document.querySelector('#toast'); toast.classList.add('visible'); setTimeout(() => toast.classList.remove('visible'), 2400); });
+    document.querySelector('#printResult').addEventListener('click', () => { trackEvent('result_printed'); window.print(); });
+    document.querySelector('#copyResult').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText('권장 광고단가: ₩800,000 ~ ₩1,200,000\n기본 제안가: ₩1,000,000');
+        trackEvent('result_copied');
+        const toast = document.querySelector('#toast');
+        toast.classList.add('visible');
+        setTimeout(() => toast.classList.remove('visible'), 2400);
+      } catch (error) {
+        console.error('결과 복사에 실패했습니다.', error);
+        window.alert('결과를 복사하지 못했습니다. 브라우저 권한을 확인해 주세요.');
+      }
+    });
   </script>
 </body>
 </html>

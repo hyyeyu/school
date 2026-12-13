@@ -28,6 +28,22 @@ python -m http.server 8000
 
 접속 주소: `http://localhost:8000/wireframe.html`
 
+## 기능 플래그와 A/B 실험
+
+정적 배포의 기능 플래그는 `python scripts/build.py`를 실행할 때 환경 변수로 설정합니다. 빌드 환경의 변수는 생성된 HTML에 포함되므로 비밀값을 넣지 마세요. 클라이언트 기능 플래그는 보안이나 권한 검사용으로 사용하지 마세요. 설정하지 않은 플래그는 현재 프로토타입 동작을 유지하도록 활성화됩니다.
+
+| 환경 변수 | 기본값 | 설명 |
+| --- | --- | --- |
+| `CREATOR_RATE_ENVIRONMENT` | `development` | 이벤트에 기록할 배포 환경 |
+| `CREATOR_RATE_FLAG_ESTIMATE_ASSUMPTIONS` | `true` | 계산 근거 표시 |
+| `CREATOR_RATE_FLAG_RESULT_COPY` | `true` | 결과 복사 버튼 |
+| `CREATOR_RATE_FLAG_RESULT_PRINT` | `true` | 인쇄/PDF 버튼 |
+| `CREATOR_RATE_FLAG_<FLAG>_USERS` | 미설정 | 해당 기능을 허용할 익명 사용자 ID의 쉼표 구분 목록 |
+
+예를 들어 `CREATOR_RATE_FLAG_RESULT_COPY=false`로 복사 기능을 끄거나, `CREATOR_RATE_FLAG_ESTIMATE_ASSUMPTIONS_USERS="anon-id-1,anon-id-2"`로 계산 근거 표시 대상을 제한할 수 있습니다. 사용자 목록을 지정하면 해당 ID에만 기능이 표시되며, 기능 플래그 자체가 `false`이면 누구에게도 표시되지 않습니다. 브라우저 콘솔의 `CreatorRate.userId`에서 현재 브라우저의 익명 ID를 확인할 수 있습니다. ID는 브라우저 로컬 저장소에만 저장됩니다.
+
+CTA A/B 실험은 `control`과 `variant` 두 그룹을 결정적 해시로 50:50 배정하고, 브라우저 로컬 저장소에 배정을 유지합니다. `feature_flag_evaluated`, `experiment_exposure`, `estimate_started`, `estimate_completed`, `result_copied`, `result_printed` 이벤트를 로컬 저장하고 `creator-rate:analytics` 브라우저 이벤트로도 전달합니다. 이벤트에는 익명 ID와 실험/플래그 정보만 포함하고 입력값이나 견적 금액은 포함하지 않습니다. 네트워크 분석 도구로 전송하지 않습니다.
+
 ## CI/CD 최적화
 
 GitHub Actions는 Build, 품질 검사, 선택적 배포를 수행합니다.

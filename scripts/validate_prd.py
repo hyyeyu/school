@@ -95,7 +95,10 @@ def validate_prd(prd_dir: Path) -> list[str]:
             for identifier in linked_ids:
                 if identifier not in target_text:
                     errors.append(f"{hypothesis}: {identifier} is absent from {label} chapter")
-                elif hypothesis not in _table_rows(target_text, DEFINITION_ROWS).get(identifier, ""):
+                elif (
+                    hypothesis
+                    not in _table_rows(target_text, DEFINITION_ROWS).get(identifier, "")
+                ):
                     errors.append(f"{identifier}: missing backlink to {hypothesis}")
 
     for line_number, line in enumerate(documents["03-mvp.md"].splitlines(), start=1):

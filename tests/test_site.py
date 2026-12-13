@@ -3,7 +3,11 @@
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
+from scripts.build import build_runtime_config, build_site
+
+ROOT = Path(__file__).resolve().parents[1]
 SITE = Path(__file__).resolve().parents[1] / "dist" / "index.html"
 
 
@@ -47,6 +51,52 @@ class StaticSiteTests(unittest.TestCase):
         parser = SiteParser()
         parser.feed(SITE.read_text(encoding="utf-8"))
         self.assertIn("크리에이터", parser.title_text)
+
+    def test_build_uses_environment_flags_and_user_targets(self) -> None:
+        with TemporaryDirectory() as temporary_directory:
+            output = Path(temporary_directory) / "dist"
+            build_site(
+                ROOT / "wireframe.html",
+                output,
+                {
+                    "CREATOR_RATE_ENVIRONMENT": "production",
+                    "CREATOR_RATE_FLAG_RESULT_COPY": "false",
+                    "CREATOR_RATE_FLAG_ESTIMATE_ASSUMPTIONS_USERS": "user-1, user-2",
+                },
+            )
+            html = (output / "index.html").read_text(encoding="utf-8")
+
+        self.assertIn('"environment":"production"', html)
+        self.assertIn('"result_copy":false', html)
+        self.assertIn('"estimate_assumptions":["user-1","user-2"]', html)
+
+    def test_runtime_config_defaults_to_three_enabled_flags(self) -> None:
+        config = build_runtime_config({})
+
+        self.assertEqual(
+            config["flags"],
+            {
+                "estimate_assumptions": True,
+                "result_copy": True,
+                "result_print": True,
+            },
+        )
+
+    def test_invalid_flag_environment_value_is_rejected(self) -> None:
+        with self.assertRaisesRegex(ValueError, "must be 'true' or 'false'"):
+            build_runtime_config({"CREATOR_RATE_FLAG_RESULT_COPY": "sometimes"})
+
+    def test_script_terminator_in_user_id_is_safe_in_generated_html(self) -> None:
+        with TemporaryDirectory() as temporary_directory:
+            output = Path(temporary_directory) / "dist"
+            build_site(
+                ROOT / "wireframe.html",
+                output,
+                {"CREATOR_RATE_FLAG_RESULT_COPY_USERS": "</script>"},
+            )
+            html = (output / "index.html").read_text(encoding="utf-8")
+
+        self.assertIn(r"\u003c/script>", html)
 
 
 if __name__ == "__main__":
