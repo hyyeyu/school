@@ -49,6 +49,7 @@ jobs:
           done
           test -s response.html
           grep -qi '<html' response.html
+          test "$(curl --fail --silent http://127.0.0.1:8080/healthz)" = "ok"
 
   publish:
     name: Push image to GitHub Container Registry

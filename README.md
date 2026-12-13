@@ -57,6 +57,15 @@ Actions → **Cache Performance Benchmark** → **Run workflow**를 실행하면
 
 Settings → Pages → Build and deployment → Source를 **GitHub Actions**로 설정해야 합니다.
 
+### PR 프리뷰
+
+`.github/workflows/netlify-preview.yml`은 같은 저장소에서 열린 PR의 `dist/`를 Netlify에 배포하고 프리뷰 URL을 PR 댓글로 남깁니다. Netlify 사이트를 만든 뒤 저장소에 다음 값을 설정하세요.
+
+- Actions Secret `NETLIFY_AUTH_TOKEN`
+- Actions Variable `NETLIFY_SITE_ID`
+
+fork에서 온 PR은 비밀값을 안전하게 보호하기 위해 프리뷰 배포를 건너뜁니다. GitHub Pages의 `main` 프로덕션 배포는 기존 CI 워크플로가 계속 담당합니다.
+
 ## 패키지·컨테이너 배포와 보안 자동화
 
 - **npm 패키지**: `@hyyeyu/creator-rate-calculator`는 `wireframe.html`과 라이선스를 담는 정적 파일 패키지입니다. Actions → **Publish npm package**를 `main` 브랜치에서 수동 실행하고 patch/minor/major를 선택하면 버전을 올리고 `v<version>` 태그를 만든 뒤 GitHub Packages에 발행합니다. 예를 들어 patch를 선택하면 `1.0.0`에서 `1.0.1`로 증가합니다.
@@ -76,6 +85,21 @@ docker run --rm -p 8080:80 creator-rate-calculator:local
 ```
 
 `http://localhost:8080/`에서 정적 프로토타입을 확인합니다. GitHub Packages를 사용하려면 npm 클라이언트에서 `@hyyeyu` scope의 registry를 `https://npm.pkg.github.com`으로 설정하고 GitHub 인증을 구성해야 합니다.
+
+### Docker 배포 전략과 GCP Cloud Run
+
+컨테이너 흐름은 **사이트 빌드 → Docker 이미지 빌드 및 HTTP 스모크 테스트 → GHCR 게시** 순서입니다. PR은 게시하지 않고 실행 결과만 검사하며, `main`과 버전 태그는 SHA/`latest`/릴리스 태그를 이미지에 부여합니다. Docker 이미지는 정적 파일을 Nginx로 제공하며 `/healthz`와 컨테이너 `HEALTHCHECK`를 포함합니다.
+
+추가로 `.github/workflows/deploy-cloud-run.yml`이 `main`의 사이트·컨테이너 변경을 GCP Artifact Registry에 SHA 태그 이미지로 게시하고 Cloud Run에 배포합니다. 장기 서비스 계정 키 대신 GitHub Actions OIDC Workload Identity Federation(WIF)을 사용합니다. 첫 실행 전 GCP에서 다음을 준비하세요.
+
+1. Artifact Registry Docker 저장소를 만들고 Cloud Run API와 Artifact Registry API를 활성화합니다.
+2. GitHub OIDC를 신뢰하는 Workload Identity Pool/Provider와 전용 서비스 계정을 만들고 서비스 계정에 Artifact Registry Writer 및 Cloud Run Admin 권한을 부여합니다. Cloud Run 배포가 사용할 서비스 계정에 대한 `iam.serviceAccounts.actAs` 권한도 부여합니다. Provider 조건은 `hyyeyu/school` 저장소와 `main` 브랜치로 제한하세요.
+3. 저장소 Settings → Secrets and variables → Actions의 Variables에 `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_ARTIFACT_REPOSITORY`, `GCP_WORKLOAD_IDENTITY_PROVIDER`(전체 provider 리소스 이름), `GCP_SERVICE_ACCOUNT`(이메일 주소)를 등록합니다.
+4. Actions에서 `cloud-run-production` Environment를 만들고 필요한 승인 보호 규칙을 설정합니다. 첫 배포 뒤 Cloud Run 서비스 URL을 Actions Variable `CLOUD_RUN_URL`로 등록합니다.
+
+`health-check.yml`은 등록된 URL의 `/healthz`를 5분마다 확인하며 실패 시 Actions 실행을 실패로 표시합니다. GitHub 알림을 받으려면 저장소 알림 설정을 켜세요. Cloud Run 기본 요청/오류/지연시간 지표는 Cloud Monitoring에서 확인할 수 있습니다. Cloud Run이 Docker의 `HEALTHCHECK`를 실행하는 것은 아니므로 배포 직후 워크플로 검증과 주기적 URL 점검이 별도 가용성 확인을 담당합니다.
+
+Cloud Run과 Netlify는 외부 플랫폼 계정, 저장소 변수/비밀 및 GCP IAM 설정이 있어야 실제 배포됩니다. 위 설정 전에는 CI의 정적 빌드·컨테이너 검증만 수행됩니다.
 
 ## 오픈소스 안내
 
