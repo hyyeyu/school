@@ -57,6 +57,26 @@ Actions → **Cache Performance Benchmark** → **Run workflow**를 실행하면
 
 Settings → Pages → Build and deployment → Source를 **GitHub Actions**로 설정해야 합니다.
 
+## 패키지·컨테이너 배포와 보안 자동화
+
+- **npm 패키지**: `@hyyeyu/creator-rate-calculator`는 `wireframe.html`과 라이선스를 담는 정적 파일 패키지입니다. Actions → **Publish npm package**를 `main` 브랜치에서 수동 실행하고 patch/minor/major를 선택하면 버전을 올리고 `v<version>` 태그를 만든 뒤 GitHub Packages에 발행합니다. 예를 들어 patch를 선택하면 `1.0.0`에서 `1.0.1`로 증가합니다.
+- **Docker/GHCR**: `main` Push와 `v*` 태그에서 이미지 빌드·푸시를 수행하며, npm 릴리스에서도 동일 버전 태그의 이미지 빌드를 요청합니다. PR에서는 컨테이너를 실행해 HTTP 응답을 확인합니다. 이미지는 `ghcr.io/hyyeyu/school`에서 확인할 수 있습니다.
+- **Dependabot**: 매주 수요일 09:00 (Asia/Seoul)에 npm, pip, Docker, GitHub Actions 업데이트를 확인하고 minor/patch를 그룹화합니다. 자동 병합은 Dependabot patch 업데이트에만 활성화됩니다. 자동 병합을 실제로 적용하려면 저장소에서 Auto-merge를 허용하고 CI 상태 검사를 필수 브랜치 보호 규칙으로 지정해야 합니다.
+- **보안 리포트**: `npm audit`은 PR/`main` 변경 및 매주 실행되고 결과 JSON을 Actions 아티팩트로 저장합니다. Snyk 검사를 사용하려면 Repository Secret `SNYK_TOKEN`을 설정하세요. 토큰이 없으면 해당 검사는 건너뛰었다고 리포트에 표시됩니다.
+
+릴리스 워크플로가 버전 커밋을 `main`에 푸시하려면 GitHub Actions의 `GITHUB_TOKEN`에 `contents`, `packages`, `actions` 쓰기 권한이 허용되어야 합니다. `main` 브랜치 보호 규칙이 직접 푸시를 막는 경우에는 릴리스 봇의 푸시를 허용해야 합니다. GitHub Packages의 새 패키지는 비공개로 생성되므로 공개 배포가 필요하면 패키지 설정에서 공개 범위를 변경하세요.
+
+### 로컬 npm/Docker 검증
+
+```bash
+npm pack --dry-run
+python scripts/build.py
+docker build -t creator-rate-calculator:local .
+docker run --rm -p 8080:80 creator-rate-calculator:local
+```
+
+`http://localhost:8080/`에서 정적 프로토타입을 확인합니다. GitHub Packages를 사용하려면 npm 클라이언트에서 `@hyyeyu` scope의 registry를 `https://npm.pkg.github.com`으로 설정하고 GitHub 인증을 구성해야 합니다.
+
 ## 오픈소스 안내
 
 - [기여 가이드](CONTRIBUTING.md)

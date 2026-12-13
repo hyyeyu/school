@@ -1,0 +1,17 @@
+{
+  "name": "@hyyeyu/creator-rate-calculator",
+  "version": "1.0.0",
+  "description": "크리에이터 레이트 계산기 정적 프로토타입",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hyyeyu/school.git"
+  },
+  "files": [
+    "wireframe.html",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

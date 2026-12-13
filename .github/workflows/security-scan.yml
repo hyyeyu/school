@@ -1,0 +1,65 @@
+name: Dependency security reports
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: "30 0 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run npm audit
+        id: npm-audit
+        continue-on-error: true
+        run: npm audit --json --registry=https://registry.npmjs.org > npm-audit.json
+
+      - name: Add npm audit summary
+        if: always()
+        run: |
+          node -e "const fs=require('fs'); const r=JSON.parse(fs.readFileSync('npm-audit.json','utf8')); const v=r.metadata?.vulnerabilities || {}; const line='npm audit: '+Object.entries(v).map(([k,n])=>k+'='+n).join(', '); fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, line+'\n');"
+
+      - name: Install Snyk CLI
+        if: env.SNYK_TOKEN != ''
+        run: npm install --global snyk
+
+      - name: Run Snyk test
+        if: env.SNYK_TOKEN != ''
+        continue-on-error: true
+        run: snyk test --json-file-output=snyk-report.json
+
+      - name: Record skipped Snyk scan
+        if: env.SNYK_TOKEN == ''
+        run: |
+          printf '%s\n' 'Snyk scan skipped: configure the SNYK_TOKEN repository secret to enable it.' > snyk-report.txt
+          echo "Snyk scan skipped; configure the SNYK_TOKEN repository secret to enable it." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-security-reports
+          path: |
+            npm-audit.json
+            snyk-report.json
+            snyk-report.txt
+          if-no-files-found: warn

@@ -1,0 +1,95 @@
+name: Build and publish Docker image
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: Optional release tag to add to the image
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Build and run container smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build static site
+        run: python scripts/build.py
+
+      - name: Build Docker image
+        run: docker build --tag creator-rate-calculator:test .
+
+      - name: Run container and verify response
+        run: |
+          docker run --detach --rm --name creator-rate-calculator-test \
+            --publish 127.0.0.1:8080:80 creator-rate-calculator:test
+          for attempt in $(seq 1 15); do
+            if curl --fail --silent http://127.0.0.1:8080/ --output response.html; then
+              break
+            fi
+            sleep 2
+          done
+          test -s response.html
+          grep -qi '<html' response.html
+
+  publish:
+    name: Push image to GitHub Container Registry
+    needs: validate
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build static site
+        run: python scripts/build.py
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate image tags
+        id: metadata
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=${{ inputs.release-tag }},enable=${{ inputs.release-tag != '' }}
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=tag
+            type=sha
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.metadata.outputs.tags }}
+          labels: ${{ steps.metadata.outputs.labels }}

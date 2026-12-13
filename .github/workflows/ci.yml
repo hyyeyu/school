@@ -39,6 +39,8 @@ jobs:
               - 'scripts/**'
               - 'tests/**'
               - 'pyproject.toml'
+              - 'package.json'
+              - 'package-lock.json'
               - '.github/actions/**'
               - '.github/workflows/**'
             docs:
