@@ -56,6 +56,17 @@ class StaticSiteTests(unittest.TestCase):
         parser.feed(SITE.read_text(encoding="utf-8"))
         self.assertIn("크리에이터", parser.title_text)
 
+    def test_wireframe_offers_blog_format_supported_by_calculator(self) -> None:
+        html = (ROOT / "wireframe.html").read_text(encoding="utf-8")
+
+        self.assertIn('id="blog" name="format" type="radio" value="blog"', html)
+        self.assertIn("blog: '블로그 포스팅'", html)
+
+    def test_wireframe_discloses_local_only_analytics(self) -> None:
+        html = (ROOT / "wireframe.html").read_text(encoding="utf-8")
+
+        self.assertIn("익명 이용 이벤트는 이 브라우저에만 저장", html)
+
     def test_build_uses_environment_flags_and_user_targets(self) -> None:
         with TemporaryDirectory() as temporary_directory:
             output = Path(temporary_directory) / "dist"
@@ -76,7 +87,7 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn('"estimate_assumptions":["user-1","user-2"]', html)
         self.assertTrue(calculator_exists)
 
-    def test_runtime_config_defaults_to_three_enabled_flags(self) -> None:
+    def test_runtime_config_keeps_experiment_flag_opt_in(self) -> None:
         config = build_runtime_config({})
 
         self.assertEqual(
@@ -85,8 +96,14 @@ class StaticSiteTests(unittest.TestCase):
                 "estimate_assumptions": True,
                 "result_copy": True,
                 "result_print": True,
+                "cta_copy_variant": False,
             },
         )
+
+    def test_cta_experiment_flag_can_be_enabled_for_a_build(self) -> None:
+        config = build_runtime_config({"CREATOR_RATE_FLAG_CTA_COPY_VARIANT": "true"})
+
+        self.assertTrue(config["flags"]["cta_copy_variant"])
 
     def test_invalid_flag_environment_value_is_rejected(self) -> None:
         with self.assertRaisesRegex(ValueError, "must be 'true' or 'false'"):

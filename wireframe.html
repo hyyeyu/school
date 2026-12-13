@@ -127,7 +127,7 @@
         </div>
         <aside class="note">
           <strong>3분이면 계산 완료</strong>
-          <ul><li>로그인 없이 이용</li><li>계산 근거 공개</li><li>결과 복사 및 인쇄</li></ul>
+          <ul><li>로그인 없이 이용</li><li>계산 근거 공개</li><li>결과 복사 및 인쇄</li><li>입력값은 전송하지 않으며, 익명 이용 이벤트는 이 브라우저에만 저장</li></ul>
         </aside>
       </div>
     </section>
@@ -138,7 +138,7 @@
         <p class="eyebrow">01 / profile</p><h2>기본 정보를 입력해 주세요.</h2>
         <div class="fields">
           <div class="field"><label for="platform">활동 플랫폼 *</label><select id="platform"><option>Instagram</option><option>YouTube</option><option>TikTok</option><option>Blog</option></select></div>
-          <div class="field"><label>광고 콘텐츠 형식 *</label><div class="choice-grid"><div class="choice"><input checked id="feed" name="format" type="radio" value="feed"><label for="feed">피드 게시물</label></div><div class="choice"><input id="shorts" name="format" type="radio" value="shorts"><label for="shorts">릴스 / 숏폼</label></div><div class="choice"><input id="story" name="format" type="radio" value="story"><label for="story">스토리</label></div><div class="choice"><input id="longform" name="format" type="radio" value="longform"><label for="longform">롱폼 영상</label></div></div></div>
+          <div class="field"><label>광고 콘텐츠 형식 *</label><div class="choice-grid"><div class="choice"><input checked id="feed" name="format" type="radio" value="feed"><label for="feed">피드 게시물</label></div><div class="choice"><input id="shorts" name="format" type="radio" value="shorts"><label for="shorts">릴스 / 숏폼</label></div><div class="choice"><input id="story" name="format" type="radio" value="story"><label for="story">스토리</label></div><div class="choice"><input id="longform" name="format" type="radio" value="longform"><label for="longform">롱폼 영상</label></div><div class="choice"><input id="blog" name="format" type="radio" value="blog"><label for="blog">블로그 포스팅</label></div></div></div>
           <div class="field"><label for="followers">팔로워 수 *</label><input id="followers" inputmode="numeric" placeholder="예: 15000" type="number" min="1"><span class="hint">숫자만 입력해 주세요.</span><span class="error" id="followersError">팔로워 수를 입력해 주세요.</span></div>
         </div>
         <div class="form-actions"><button class="ghost" data-prev type="button">← 이전</button><button class="primary" data-next type="button">다음: 지표 입력 →</button></div>
@@ -186,7 +186,7 @@
   </main>
   <div class="toast" id="toast" role="status">✓ 결과가 클립보드에 복사되었습니다</div>
   <script src="scripts/calculator.js"></script>
-  <script id="creator-rate-runtime-config" type="application/json">{"environment":"development","flags":{"estimate_assumptions":true,"result_copy":true,"result_print":true},"targetUsers":{}}</script>
+  <script id="creator-rate-runtime-config" type="application/json">{"environment":"development","flags":{"estimate_assumptions":true,"result_copy":true,"result_print":true,"cta_copy_variant":false},"targetUsers":{}}</script>
   <script>
     const runtimeConfig = JSON.parse(document.querySelector('#creator-rate-runtime-config').textContent);
     const userStorageKey = 'creator-rate:anonymous-user-id';
@@ -256,7 +256,7 @@
         console.warn('이벤트 기록을 읽지 못해 현재 페이지에서만 보관합니다.', error);
       }
       events.push(event);
-      events = events.slice(-100);
+      events = events.slice(-1000);
       try {
         window.localStorage.setItem(eventStorageKey, JSON.stringify(events));
       } catch (error) {
@@ -275,22 +275,62 @@
       trackEvent('feature_flag_evaluated', { flag, enabled });
     });
 
-    const ctaVariant = assignVariant('estimate_cta', ['control', 'variant'], userId);
+    const ctaCopyVariantEnabled = isFeatureEnabled('cta_copy_variant', userId);
+    featureFlagResults.cta_copy_variant = ctaCopyVariantEnabled;
+    trackEvent('feature_flag_evaluated', {
+      flag: 'cta_copy_variant',
+      enabled: ctaCopyVariantEnabled
+    });
+    const ctaVariant = ctaCopyVariantEnabled
+      ? assignVariant('estimate_cta', ['control', 'variant'], userId)
+      : 'control';
     const startButton = document.querySelector('#startEstimate');
     if (ctaVariant === 'variant') startButton.textContent = '3분 안에 견적 범위 확인하기 →';
-    trackEvent('experiment_exposure', {
-      experiment_id: 'estimate_cta',
-      variant: ctaVariant
-    });
+    if (ctaCopyVariantEnabled) {
+      trackEvent('experiment_exposure', {
+        experiment_id: 'estimate_cta',
+        variant: ctaVariant
+      });
+    }
+    const trackExperimentEvent = (name, properties = {}) => {
+      if (!ctaCopyVariantEnabled) return trackEvent(name, properties);
+      return trackEvent(name, {
+        experiment_id: 'estimate_cta',
+        variant: ctaVariant,
+        ...properties
+      });
+    };
+    const exportAnalytics = () => {
+      let events;
+      try {
+        events = JSON.parse(window.localStorage.getItem(eventStorageKey) || '[]');
+      } catch (error) {
+        console.error('익명 이벤트 데이터를 읽지 못했습니다.', error);
+        throw new Error('익명 이벤트 데이터를 읽지 못해 내보낼 수 없습니다.', { cause: error });
+      }
+      if (!Array.isArray(events)) {
+        throw new TypeError('익명 이벤트 데이터 형식이 배열이 아닙니다.');
+      }
+      const file = new Blob([JSON.stringify(events, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'creator-rate-analytics.json';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
     window.CreatorRate = {
       config: runtimeConfig,
       userId,
       featureFlags: featureFlagResults,
       experiments: { estimate_cta: ctaVariant },
-      trackEvent
+      trackEvent,
+      exportAnalytics
     };
 
-    startButton.addEventListener('click', () => trackEvent('estimate_started'));
+    startButton.addEventListener('click', () => trackExperimentEvent('estimate_started'));
     const calculator = window.CreatorRateCalculator;
     const screens = [...document.querySelectorAll('.screen')];
     let current = 0;
@@ -316,7 +356,8 @@
       feed: '피드 게시물',
       shorts: '릴스 / 숏폼',
       story: '스토리',
-      longform: '롱폼 영상'
+      longform: '롱폼 영상',
+      blog: '블로그 포스팅'
     };
     const renderEstimate = (estimate, input) => {
       document.querySelector('#minimumPrice').textContent = calculator.formatKRW(estimate.minimumPrice);
@@ -367,17 +408,20 @@
       error.classList.remove('visible');
       renderEstimate(lastEstimate, input);
       show(4);
-      trackEvent('estimate_completed');
+      trackExperimentEvent('estimate_completed');
     });
     document.querySelector('#editResult').addEventListener('click', () => show(3));
     document.querySelectorAll('#resetTop').forEach(button => button.addEventListener('click', () => show(0)));
-    document.querySelector('#printResult').addEventListener('click', () => { trackEvent('result_printed'); window.print(); });
+    document.querySelector('#printResult').addEventListener('click', () => {
+      trackExperimentEvent('result_printed');
+      window.print();
+    });
     document.querySelector('#copyResult').addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(
           `권장 광고단가: ${calculator.formatKRW(lastEstimate.minimumPrice)} ~ ${calculator.formatKRW(lastEstimate.maximumPrice)}\n기본 제안가: ${calculator.formatKRW(lastEstimate.recommendedPrice)}`
         );
-        trackEvent('result_copied');
+        trackExperimentEvent('result_copied');
         const toast = document.querySelector('#toast');
         toast.classList.add('visible');
         setTimeout(() => toast.classList.remove('visible'), 2400);

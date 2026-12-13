@@ -19,6 +19,7 @@ FEATURE_FLAGS = (
     "estimate_assumptions",
     "result_copy",
     "result_print",
+    "cta_copy_variant",
 )
 
 
@@ -30,7 +31,8 @@ def build_runtime_config(environ: Mapping[str, str]) -> dict[str, object]:
     for flag in FEATURE_FLAGS:
         flag_name = flag.upper()
         enabled_variable = f"CREATOR_RATE_FLAG_{flag_name}"
-        raw_enabled = environ.get(enabled_variable, "true").strip().lower()
+        default_enabled = "false" if flag == "cta_copy_variant" else "true"
+        raw_enabled = environ.get(enabled_variable, default_enabled).strip().lower()
         if raw_enabled not in {"true", "false"}:
             raise ValueError(f"{enabled_variable} must be 'true' or 'false'")
         flags[flag] = raw_enabled == "true"

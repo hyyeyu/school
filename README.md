@@ -31,7 +31,7 @@ python -m http.server 8000
 
 ## 기능 플래그와 A/B 실험
 
-정적 배포의 기능 플래그는 `python scripts/build.py`를 실행할 때 환경 변수로 설정합니다. 빌드 환경의 변수는 생성된 HTML에 포함되므로 비밀값을 넣지 마세요. 클라이언트 기능 플래그는 보안이나 권한 검사용으로 사용하지 마세요. 설정하지 않은 플래그는 현재 프로토타입 동작을 유지하도록 활성화됩니다.
+정적 배포의 기능 플래그는 `python scripts/build.py`를 실행할 때 환경 변수로 설정합니다. 빌드 환경의 변수는 생성된 HTML에 포함되므로 비밀값을 넣지 마세요. 클라이언트 기능 플래그는 보안이나 권한 검사용으로 사용하지 마세요. 기존 UI 플래그는 기본 활성화되지만 CTA 실험 플래그는 실수로 실험이 시작되지 않도록 기본 비활성화됩니다.
 
 | 환경 변수 | 기본값 | 설명 |
 | --- | --- | --- |
@@ -39,11 +39,28 @@ python -m http.server 8000
 | `CREATOR_RATE_FLAG_ESTIMATE_ASSUMPTIONS` | `true` | 계산 근거 표시 |
 | `CREATOR_RATE_FLAG_RESULT_COPY` | `true` | 결과 복사 버튼 |
 | `CREATOR_RATE_FLAG_RESULT_PRINT` | `true` | 인쇄/PDF 버튼 |
+| `CREATOR_RATE_FLAG_CTA_COPY_VARIANT` | `false` | CTA 문구 A/B 실험 사용; `false`이면 A/B 노출/귀속 이벤트를 기록하지 않음 |
 | `CREATOR_RATE_FLAG_<FLAG>_USERS` | 미설정 | 해당 기능을 허용할 익명 사용자 ID의 쉼표 구분 목록 |
 
 예를 들어 `CREATOR_RATE_FLAG_RESULT_COPY=false`로 복사 기능을 끄거나, `CREATOR_RATE_FLAG_ESTIMATE_ASSUMPTIONS_USERS="anon-id-1,anon-id-2"`로 계산 근거 표시 대상을 제한할 수 있습니다. 사용자 목록을 지정하면 해당 ID에만 기능이 표시되며, 기능 플래그 자체가 `false`이면 누구에게도 표시되지 않습니다. 브라우저 콘솔의 `CreatorRate.userId`에서 현재 브라우저의 익명 ID를 확인할 수 있습니다. ID는 브라우저 로컬 저장소에만 저장됩니다.
 
-CTA A/B 실험은 `control`과 `variant` 두 그룹을 결정적 해시로 50:50 배정하고, 브라우저 로컬 저장소에 배정을 유지합니다. `feature_flag_evaluated`, `experiment_exposure`, `estimate_started`, `estimate_completed`, `result_copied`, `result_printed` 이벤트를 로컬 저장하고 `creator-rate:analytics` 브라우저 이벤트로도 전달합니다. 이벤트에는 익명 ID와 실험/플래그 정보만 포함하고 입력값이나 견적 금액은 포함하지 않습니다. 네트워크 분석 도구로 전송하지 않습니다.
+CTA A/B 실험은 `cta_copy_variant` 기능 플래그가 켜져 있을 때 `control`과 `variant`를 결정적 해시로 50:50 배정하고, 브라우저 로컬 저장소에 배정을 유지합니다. 플래그를 끄면 모든 사용자가 control을 봅니다. `feature_flag_evaluated`, `experiment_exposure`, `estimate_started`, `estimate_completed`, `result_copied`, `result_printed` 이벤트를 로컬 저장하고 `creator-rate:analytics` 브라우저 이벤트로도 전달합니다. 이벤트에는 익명 ID와 실험/플래그 정보만 포함하고 입력값이나 견적 금액은 포함하지 않습니다. 네트워크 분석 도구로 전송하지 않습니다.
+
+### 14일 CTA A/B 실험 운영 및 집계
+
+1. 실험 시작 전에 저장소 Settings → Secrets and variables → Actions → Variables에 `CREATOR_RATE_FLAG_CTA_COPY_VARIANT=true`를 설정한 뒤 `main`에 사이트 변경을 배포합니다. CI는 `main` 빌드를 `production` 환경으로 표시하고 이 변수로 실험을 opt-in합니다. control/variant 문구를 확인하고 첫 배포 시각과 종료 예정 시각을 UTC로 기록합니다. 참가자 allowlist(`..._USERS`)는 비워 두며 관찰 기간은 연속 14일, 그동안 실험 설정은 변경하지 않습니다.
+2. 참가자 동의를 받은 뒤 각 브라우저에서 콘솔의 `CreatorRate.exportAnalytics()`를 실행해 이벤트 JSON을 내보냅니다. 사용자는 본인 브라우저의 익명 이벤트만 내보내며 데이터는 자동 전송되지 않습니다.
+3. 동의받은 내보내기 파일을 로컬에서 다음과 같이 합산합니다. 날짜는 포함 범위이며 정확히 14일이어야 합니다.
+
+```bash
+python scripts/analyze_experiment.py --start 2026-12-01 --end 2026-12-14 participant-1.json participant-2.json
+```
+
+보고서는 사용자별 중복 클릭 대신 고유 사용자 수로 **견적 완료/실험 노출**을 주 지표로, CTA 시작률·시작 후 완료율·완료 후 복사율을 보조 지표로 계산합니다. 결과는 퍼센트포인트 차이를 포함한 기술 통계이며, 표본 수가 작거나 편향되면 인과 효과·통계적 유의성으로 해석하지 않습니다. 실제 14일 운영과 참가자 데이터 수집은 이 계측 코드만으로 완료되지 않으며, 배포·동의·내보내기 수집 후 별도로 수행해야 합니다. 이 CTA 실험은 PRD의 단일가 대 범위 견적 가설을 검증하지 않습니다.
+
+14일 종료 후 Actions 변수를 `false`로 변경하고 `main`에 사이트 변경을 배포해 실험을 중단합니다. 현재 실험은 기본 비활성화이며, 실제 배포·동의·14일 관찰은 아직 실행되지 않았습니다.
+
+LLM으로 작성한 10개 페르소나 시나리오의 합성 평가 결과와 한계는 [LLM 페르소나 평가](docs/llm-persona-evaluation.md)를 참고하세요. 이는 실제 사용자 인터뷰나 14일 A/B 결과로 집계하지 않습니다.
 
 ## CI/CD 최적화
 

@@ -35,6 +35,9 @@ jobs:
           python-version: "3.12"
 
       - name: Build static site
+        env:
+          CREATOR_RATE_ENVIRONMENT: production
+          CREATOR_RATE_FLAG_CTA_COPY_VARIANT: ${{ vars.CREATOR_RATE_FLAG_CTA_COPY_VARIANT || 'false' }}
         run: python scripts/build.py
 
       - name: Run Python smoke tests
